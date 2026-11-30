@@ -28,28 +28,27 @@ export const useResponsePopup = <P, K extends keyof P, R>(
 	}, [unmount]);
 
 	const waitResponse = useEvent((omittedProps?: Omit<P, K>) => {
-		let popup: ResponsePopup<P, R> | null = null;
-
-		const promise = new Promise<R>((resolve, reject) => {
-			popup = {
+		return new Promise<R>((resolve, reject) => {
+			// isSettled must flip synchronously: popups commonly call unmount() in the same tick as resolve/reject
+			const popup: ResponsePopup<P, R> = {
 				PopupComponent,
 				props: { ...props, ...omittedProps } as P,
 				popupIdentifier: popupIdentifier.current,
 				close: defaultClose,
-				resolve,
-				reject,
+				resolve: (value) => {
+					popup.isSettled = true;
+					resolve(value);
+				},
+				reject: (reason) => {
+					popup.isSettled = true;
+					reject(reason);
+				},
 				type: 'response',
 				isSettled: false,
 			};
 
 			mount(popup);
 		});
-
-		promise.finally(() => {
-			popup!.isSettled = true;
-		});
-
-		return promise;
 	});
 
 	return waitResponse;

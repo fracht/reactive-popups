@@ -68,8 +68,25 @@ describe('useResponsePopup', () => {
 		expect(popup.isSettled).toBeFalsy();
 
 		popup.resolve();
-		await promise;
 		expect(popup.isSettled).toBeTruthy();
+		await promise;
+	});
+
+	it('should mark the popup settled synchronously on reject', async () => {
+		const MyGroup = createPopupGroup();
+		const MockComponent = vi.fn();
+		const context = createMockPopupsContext({ popups: {} });
+
+		const { result } = renderHook(() => useResponsePopup(MockComponent, {}, MyGroup), {
+			wrapper: ({ children }) => <PopupsContext.Provider value={context}>{children}</PopupsContext.Provider>,
+		});
+
+		const promise = result.current();
+		const popup = context.mount.mock.calls[0][0];
+
+		popup.reject('cancelled');
+		expect(popup.isSettled).toBeTruthy();
+		await expect(promise).rejects.toBe('cancelled');
 	});
 
 	it('should merge props', () => {
